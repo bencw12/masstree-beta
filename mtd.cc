@@ -897,7 +897,13 @@ void *
 canceling(void *)
 {
     char cmd;
-    int r = read(quit_pipe[0], &cmd, sizeof(cmd));
+    // lc-app: under Junction the epoch timer's SIGALRM interrupts this read
+    // (EINTR) even though the handler was installed with signal(); retry
+    // instead of treating it as the quit command.
+    int r;
+    do {
+        r = read(quit_pipe[0], &cmd, sizeof(cmd));
+    } while (r < 0 && errno == EINTR);
     (void) r;
     assert(r == sizeof(cmd) && cmd == 0);
     // Cancel wake up checkpointing threads
